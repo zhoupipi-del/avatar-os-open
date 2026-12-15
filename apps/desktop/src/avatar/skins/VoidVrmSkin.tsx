@@ -1328,7 +1328,7 @@ export function VoidVrmSkin({ mood }: SkinProps) {
   /** 导入：先完整解析 + 体检，确认能用再保存并换上；不能用就原样报错，不动现在的形象 */
   const importModel = useCallback(
     async (file: File): Promise<ModelHealth> => {
-      if (!/\.vrm$/i.test(file.name)) throw new Error("请选择 .vrm 文件");
+      if (!/\.(vrm|glb)$/i.test(file.name)) throw new Error("请选择 .vrm 或带骨骼的 .glb 文件");
       if (file.size > MAX_MODEL_BYTES) throw new Error("文件太大（超过 120 MB），请在生成工具里选较低的贴图 / 面数再导出");
       const bytes = new Uint8Array(await file.arrayBuffer());
       const probeUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "model/gltf-binary" }));
@@ -1338,7 +1338,7 @@ export function VoidVrmSkin({ mood }: SkinProps) {
         health = inspectModel(probe, synthesizeMissingExpressions(probe));
         disposeVrm(probe);
       } catch {
-        throw new Error("这个文件打不开，不是有效的 VRM 模型");
+        throw new Error("这个文件打不开，不是有效的 VRM 或带骨骼 GLB 模型");
       } finally {
         URL.revokeObjectURL(probeUrl);
       }
