@@ -10,14 +10,15 @@
 ## Core Capabilities
 
 - **Transparent Always-on-Top Desktop Window**: Borderless, tray-controlled, with automatic click-through (`set_ignore_cursor_events`) when the avatar is sleepy or idle.
+- **Window Perching & Circadian Lighting**: Computes safe perching coordinates on top of foreground windows (`windowPerch.ts`) and adapts key/fill lighting to daylight, sunset, and late-night modes (`ambientLighting.ts`).
 - **Global Cursor Gaze Tracking**: Low-level mouse hook (`WH_MOUSE_LL` on Windows) with DPI calibration driving head/neck/spine look-at weights (`80% / 15% / 5%`).
 - **3D Rendering Modes**:
   - Standard `.vrm` (VRM 0.x / 1.0 auto-normalization, blink controller, SpringBone physics).
   - Rigged `.glb` automatic bone mapping (`hips/spine/head/jaw/limbs`) and clip playback.
   - 3D Gaussian Splatting (`.splat`) drag-and-drop rendering.
 - **Multimodal Interaction**: Cloud LLMs (DeepSeek, Qwen, OpenAI-compatible), local Ollama (`http://127.0.0.1:11434`), offline rule fallback, 8s voice cloning (CosyVoice2), streaming sentence-level TTS, 5-vowel audio spectrum lip-sync, VAD hands-free wake-up, and screenshot/image vision.
-- **Long-Term Memory & Relationship Evolution**: Local SQLite (`memory_fact`), automatic fact extraction, anniversary/birthday greetings, 4-stage `RelationshipEngine`, and natural-language reminders.
-- **MCP & Mod Ecosystem**: Built-in `packages/mcp-client` and `avatar-manifest.json` community mod specification (see [docs/avatar-mod-spec.md](docs/avatar-mod-spec.md)).
+- **Long-Term Memory, Dashboard & Relationship Evolution**: Local SQLite (`memory_fact`), automatic fact extraction, anniversary/birthday greetings, 4-stage `RelationshipEngine`, `CompanionDashboard` visual summary, and natural-language reminders.
+- **MCP, Skill Plugins, IM Bots & Mod Ecosystem**: Built-in `packages/mcp-client` with `SkillPluginRegistry`, `packages/relay-server` IM webhook adapter (Telegram / Feishu / Discord), `zh-CN` / `en-US` i18n, and `avatar-manifest.json` community mod specification (see [docs/avatar-mod-spec.md](docs/avatar-mod-spec.md)).
 
 ---
 

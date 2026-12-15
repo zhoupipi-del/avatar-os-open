@@ -18,6 +18,7 @@
   - 支持通用带骨骼 `.glb` 自动映射 `hips/spine/head/jaw/四肢` 骨骼并播放内置动画；
   - 支持 3D Gaussian Splatting（`.splat`）高斯点云模型直接拖入渲染。
 - **桌面散步与自定义招牌动作**：空闲时会在当前显示器工作区（不含任务栏）内随机散步，你一碰鼠标/键盘或开始说话立即停下转回正面；支持在 `public/avatars/void/animations/custom/motions.json` 中登记自定义 `.vrma` 招牌动作（如比心、挠头）。
+- **窗口边缘栖息与昼夜光影**：支持计算前台窗口顶部边缘栖息坐标（`windowPerch.ts`）与随昼夜/系统深浅色模式自适应的三段式环境光（`ambientLighting.ts`）。
 - **背景音乐节拍律动**：自动识别后台正在播放曲目的音乐软件（网易云音乐、QQ音乐、Spotify、汽水音乐、酷狗、Apple Music 等），空闲待机时头部随音乐节拍柔和摇摆点头。
 
 ### 2. 全模态自然交互（文字 + 双向语音 + 识图/截屏）
@@ -50,8 +51,9 @@
   - 直接对她说 **「20分钟后提醒我把汤关火」**、**「半小时后喊我休息」** 或 **「下午3点半提醒我开周会」**，即可自动定好本地持久化闹钟（重启不丢，可在 ⚙ 设置中查看或取消），到点时主动停下散步、挥手喊你。
 
 ### 5. 开源生态、MCP 工具与前沿实验室
-- **MCP 工具调用生态（`packages/mcp-client`）**：内置时间、闹钟、记忆检索、桌面感知、剪贴板读写与安全打开网页等工具，并支持接入外部 HTTP JSON-RPC 2.0 MCP Server。
-- **公开运营中转网关与远程上线（`packages/relay-server`）**：提供多租户 Bearer Token 鉴权、RPM 限流、每日配额、`Dockerfile` 一键部署，以及手机端推送消息让桌面小人实时开口说话的「远程上线」能力。
+- **MCP 工具调用生态与技能插件引擎（`packages/mcp-client`）**：内置时间、闹钟、记忆检索、桌面感知、剪贴板读写与安全打开网页等工具，支持 `SkillPluginRegistry` 热注册外部技能插件及接入外部 HTTP JSON-RPC 2.0 MCP Server。
+- **公开运营中转网关与 IM 机器人适配（`packages/relay-server`）**：提供多租户 Bearer Token 鉴权、RPM 限流、每日配额、`Dockerfile` 一键部署，内置 Telegram / 飞书 / Discord Webhook 归一化适配器（`im-adapter.ts`），支持手机端远程对话接力。
+- **陪伴仪表盘、国际化与社区 Mod 规范**：内置 `CompanionDashboard` 展示关系阶段/好感度/记忆分类统计，支持 `zh-CN` / `en-US` 双语切换（`src/i18n/`）及 `avatar-manifest.json` 社区角色包规范（见 [docs/avatar-mod-spec.md](docs/avatar-mod-spec.md)）。
 - **创意工坊、酒馆角色卡与多角色小剧场**：支持导入 SillyTavern `.png` / `.json` 角色卡，支持开启副角色「小团子」同屏捧哏，支持零依赖本地语义向量记忆检索（`VectorMemoryStore`）与隐私优先的本地摄像头情绪感知。
 - **Win / macOS / Linux 三端原生感知与 CI**：Windows / macOS / Linux 前台窗口与音乐曲目感知，配套 `.github/workflows/ci-release.yml` 自动构建三端安装包。
 - **一键加密导出/导入 `.voidpack`**：
