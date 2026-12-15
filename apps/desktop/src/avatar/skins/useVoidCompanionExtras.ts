@@ -220,7 +220,7 @@ export function useVoidCompanionExtras({
           .catch((err) => setNotice(err instanceof Error ? err.message : String(err)));
         return;
       }
-      if (lower.endsWith(".vrm") || lower.endsWith(".glb")) {
+      if (lower.endsWith(".vrm") || lower.endsWith(".glb") || lower.endsWith(".splat")) {
         void onImportVrmFile(file)
           .then(() => setNotice(`已换上新形象 ${file.name}`))
           .catch((err) => setNotice(err instanceof Error ? err.message : String(err)));

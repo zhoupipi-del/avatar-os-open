@@ -38,6 +38,9 @@ import { RealtimeVoiceSession, type RealtimeSocketLike } from "./realtime-voice"
 import { WORKSHOP_PRESETS, extractCharaFromPng, parseCharacterCardJson } from "./character-card";
 import { createDesktopMcpManager } from "./mcp-bridge";
 import { MultiAvatarTheater } from "./multi-avatar-theater";
+import { VectorMemoryStore } from "@avatar-os/memory";
+import { parseSplatBuffer } from "../avatar/vrm/load-splat";
+import { WebcamEmotionSensor } from "./webcam-emotion";
 import type { BrowserTtsController } from "../avatar/agent/browser-tts-controller";
 
 describe("方向 1 & 4：前台在场共情 + 背景音乐识别与律动", () => {
@@ -691,6 +694,46 @@ describe("拓展方向 1~4：全双工实时语音 + 酒馆角色卡 + OS自动�
     expect(theater.reactToMainSpeech("太开心了", 105_000)).toBeNull();
     // 冷却期过后正常接话
     expect(theater.reactToMainSpeech("太开心了", 130_000)).not.toBeNull();
+  });
+});
+
+describe("前沿 3 项：本地向量记忆 + 3DGS(.splat)解析 + 摄像头情绪感知", () => {
+  it("VectorMemoryStore 支持零依赖中文语义相似度检索", async () => {
+    const vecStore = new VectorMemoryStore();
+    await vecStore.upsert("m1", "她喜欢在周末喝热拿铁", "preference");
+    await vecStore.upsert("m2", "她养了一只叫汤圆的橘猫", "people");
+    await vecStore.upsert("m3", "下周三下午三点有项目评审", "event");
+
+    const hits = await vecStore.search("周末想喝拿铁咖啡", 2, 0.1);
+    expect(hits.length).toBeGreaterThanOrEqual(1);
+    expect(hits[0]?.id).toBe("m1");
+  });
+
+  it("parseSplatBuffer 解析 32 字节标准 .splat 高斯点云二进制", () => {
+    const buf = new ArrayBuffer(64); // 2 个高斯点
+    const view = new DataView(buf);
+    view.setFloat32(0, 1.5, true);
+    view.setFloat32(4, -2.0, true);
+    view.setFloat32(8, 0.5, true);
+    view.setUint8(24, 255);
+    view.setUint8(25, 128);
+    view.setUint8(26, 0);
+
+    const points = parseSplatBuffer(buf);
+    expect(points.name).toBe("VOID_SPLAT");
+    expect(points.geometry.getAttribute("position").count).toBe(2);
+  });
+
+  it("WebcamEmotionSensor 纯本地分析帧间活跃度推导 active / calm / tired", () => {
+    const sensor = new WebcamEmotionSensor();
+    const f1 = new Uint8Array([10, 10, 10, 10]);
+    const f2 = new Uint8Array([200, 200, 200, 200]); // 大幅运动
+    expect(sensor.analyzeLumaFrame(f1, 1000)).toBe("active");
+    expect(sensor.analyzeLumaFrame(f2, 2000)).toBe("active");
+    // 静止未超 15 分钟 → calm
+    expect(sensor.analyzeLumaFrame(f2, 5000)).toBe("calm");
+    // 静止超 15 分钟 → tired
+    expect(sensor.analyzeLumaFrame(f2, 2000 + 16 * 60_000)).toBe("tired");
   });
 });
 

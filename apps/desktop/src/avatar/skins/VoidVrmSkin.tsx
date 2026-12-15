@@ -29,6 +29,7 @@ import {
 import { NEUTRAL_EMOTIONAL_STATE, Mood } from "@avatar-os/primitives";
 import { gazeBus } from "./gazeBus";
 import { loadVrm, disposeVrm } from "../vrm/load-vrm";
+import { loadSplatAsVrm } from "../vrm/load-splat";
 import { synthesizeMissingExpressions } from "../vrm/expression-synth";
 import { inspectModel, type ModelHealth } from "../model-health";
 import {
@@ -1328,13 +1329,14 @@ export function VoidVrmSkin({ mood }: SkinProps) {
   /** 导入：先完整解析 + 体检，确认能用再保存并换上；不能用就原样报错，不动现在的形象 */
   const importModel = useCallback(
     async (file: File): Promise<ModelHealth> => {
-      if (!/\.(vrm|glb)$/i.test(file.name)) throw new Error("请选择 .vrm 或带骨骼的 .glb 文件");
+      if (!/\.(vrm|glb|splat)$/i.test(file.name)) throw new Error("请选择 .vrm、.glb 或 .splat 文件");
       if (file.size > MAX_MODEL_BYTES) throw new Error("文件太大（超过 120 MB），请在生成工具里选较低的贴图 / 面数再导出");
       const bytes = new Uint8Array(await file.arrayBuffer());
+      const isSplat = /\.splat$/i.test(file.name);
       const probeUrl = URL.createObjectURL(new Blob([bytes as BlobPart], { type: "model/gltf-binary" }));
       let health: ModelHealth;
       try {
-        const probe = await loadVrm(probeUrl);
+        const probe = isSplat ? await loadSplatAsVrm(probeUrl) : await loadVrm(probeUrl);
         health = inspectModel(probe, synthesizeMissingExpressions(probe));
         disposeVrm(probe);
       } catch {
