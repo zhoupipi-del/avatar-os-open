@@ -112,6 +112,8 @@ importers:
         specifier: workspace:*
         version: link:../runtime
 
+  packages/mcp-client: {}
+
   packages/memory:
     dependencies:
       '@avatar-os/primitives':
@@ -137,6 +139,8 @@ importers:
         version: link:../runtime
 
   packages/primitives: {}
+
+  packages/relay-server: {}
 
   packages/runtime:
     dependencies:
