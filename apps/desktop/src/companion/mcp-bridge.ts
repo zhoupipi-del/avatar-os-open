@@ -107,6 +107,65 @@ export function createDesktopMcpManager(): McpToolManager {
     },
   );
 
+  manager.registerLocalTool(
+    {
+      name: "clipboard_read",
+      description: "读取用户剪贴板里的纯文本内容（用于帮忙总结、翻译或查错）",
+      inputSchema: { type: "object", properties: {} },
+    },
+    async () => {
+      if (typeof navigator === "undefined" || !navigator.clipboard?.readText) {
+        return "当前环境不支持读取剪贴板";
+      }
+      const text = (await navigator.clipboard.readText()).trim();
+      return text ? text.slice(0, 1500) : "剪贴板为空";
+    },
+  );
+
+  manager.registerLocalTool(
+    {
+      name: "clipboard_write",
+      description: "把整理好的文本写入用户剪贴板，方便对方直接粘贴",
+      inputSchema: {
+        type: "object",
+        properties: { text: { type: "string", description: "要写入剪贴板的文本" } },
+        required: ["text"],
+      },
+    },
+    async (args) => {
+      const text = String(args.text ?? "");
+      if (!text.trim()) return "写入内容不能为空";
+      if (typeof navigator === "undefined" || !navigator.clipboard?.writeText) {
+        return "当前环境不支持写入剪贴板";
+      }
+      await navigator.clipboard.writeText(text);
+      return "已复制到剪贴板";
+    },
+  );
+
+  manager.registerLocalTool(
+    {
+      name: "open_url_safe",
+      description: "在默认浏览器中安全打开一个 http/https 网页链接",
+      inputSchema: {
+        type: "object",
+        properties: { url: { type: "string", description: "必须是 http:// 或 https:// 开头的链接" } },
+        required: ["url"],
+      },
+    },
+    (args) => {
+      const raw = String(args.url ?? "").trim();
+      if (!/^https?:\/\//i.test(raw)) {
+        return "安全拦截：只允许打开 http:// 或 https:// 协议的网页";
+      }
+      if (typeof window !== "undefined" && typeof window.open === "function") {
+        window.open(raw, "_blank", "noopener,noreferrer");
+        return `已为你打开链接：${raw}`;
+      }
+      return `链接已校验通过：${raw}`;
+    },
+  );
+
   return manager;
 }
 

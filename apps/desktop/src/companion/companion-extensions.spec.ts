@@ -34,6 +34,10 @@ import { exportVoidPack, importVoidPack } from "./voidpack";
 import { ReminderScheduler, parseNaturalReminder } from "./reminder-scheduler";
 import { VadStateMachine, computeRmsEnergy } from "./vad-listener";
 import { captureScreenAsAttachment, scaleDimensions } from "./screen-capture";
+import { RealtimeVoiceSession, type RealtimeSocketLike } from "./realtime-voice";
+import { WORKSHOP_PRESETS, extractCharaFromPng, parseCharacterCardJson } from "./character-card";
+import { createDesktopMcpManager } from "./mcp-bridge";
+import { MultiAvatarTheater } from "./multi-avatar-theater";
 import type { BrowserTtsController } from "../avatar/agent/browser-tts-controller";
 
 describe("方向 1 & 4：前台在场共情 + 背景音乐识别与律动", () => {
@@ -583,6 +587,110 @@ describe("后续迭代 1~4：流式首句预热命中 + 口语小闹钟 + 免按
     expect(att.fileName).toBe("screen-capture.jpg");
     expect(att.mimeType).toBe("image/jpeg");
     expect(att.dataUrl.startsWith("data:image/jpeg;base64,")).toBe(true);
+  });
+});
+
+describe("拓展方向 1~4：全双工实时语音 + 酒馆角色卡 + OS自动化MCP + 多角色小剧场", () => {
+  it("RealtimeVoiceSession 支持 WebSocket 会话建连、字幕增量与打断回调", () => {
+    let socket!: RealtimeSocketLike & { sent: string[] };
+    const transcripts: string[] = [];
+    const onSpeechStart = vi.fn();
+
+    const session = new RealtimeVoiceSession({
+      wsUrl: "wss://api.example.com/v1/realtime",
+      createSocket: () => {
+        socket = {
+          readyState: 1,
+          sent: [],
+          onopen: null,
+          onmessage: null,
+          onerror: null,
+          onclose: null,
+          send: (d) => socket.sent.push(d),
+          close: vi.fn(),
+        };
+        return socket;
+      },
+      onTranscriptDelta: (d) => transcripts.push(d),
+      onUserSpeechStarted: onSpeechStart,
+    });
+
+    session.connect();
+    socket.onopen?.();
+    expect(session.getState()).toBe("connected");
+    expect(JSON.parse(socket.sent[0]!).type).toBe("session.update");
+
+    socket.onmessage?.({ data: JSON.stringify({ type: "input_audio_buffer.speech_started" }) });
+    expect(onSpeechStart).toHaveBeenCalledOnce();
+
+    socket.onmessage?.({ data: JSON.stringify({ type: "response.audio_transcript.delta", delta: "你好呀" }) });
+    expect(transcripts).toEqual(["你好呀"]);
+
+    session.sendTextMessage("晚上好");
+    expect(JSON.parse(socket.sent[1]!).type).toBe("conversation.item.create");
+    session.disconnect();
+    expect(session.getState()).toBe("disconnected");
+  });
+
+  it("parseCharacterCardJson 与 extractCharaFromPng 解析标准酒馆角色卡", () => {
+    const card = parseCharacterCardJson({
+      spec: "chara_card_v2",
+      data: {
+        name: "小铃",
+        description: "住在桌面上的元气助手",
+        personality: "开朗热情",
+        first_mes: "早安！今天也要加油哦~",
+      },
+    });
+    expect(card.name).toBe("小铃");
+    expect(card.personaText).toContain("住在桌面上的元气助手");
+    expect(card.firstMessage).toBe("早安！今天也要加油哦~");
+    expect(WORKSHOP_PRESETS.length).toBeGreaterThanOrEqual(2);
+
+    // 构造一个包含 tEXt("chara") 块的最小合法 PNG 二进制
+    const jsonB64 = Buffer.from(JSON.stringify({ name: "铃音", description: "测试角色" }), "utf8").toString("base64");
+    const textData = Buffer.concat([Buffer.from("chara\0", "latin1"), Buffer.from(jsonB64, "latin1")]);
+    const lenBuf = Buffer.alloc(4);
+    lenBuf.writeUInt32BE(textData.length, 0);
+    const png = Buffer.concat([
+      Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
+      lenBuf,
+      Buffer.from("tEXt", "latin1"),
+      textData,
+      Buffer.alloc(4), // CRC
+    ]);
+    const extracted = extractCharaFromPng(new Uint8Array(png));
+    expect(extracted.name).toBe("铃音");
+    expect(extracted.personaText).toBe("测试角色");
+  });
+
+  it("OS 自动化 MCP 工具：open_url_safe 严格拦截非 http(s) 协议", async () => {
+    const mgr = createDesktopMcpManager();
+    const names = mgr.listTools().map((t) => t.name);
+    expect(names).toContain("clipboard_read");
+    expect(names).toContain("clipboard_write");
+    expect(names).toContain("open_url_safe");
+
+    const blocked = await mgr.callTool("open_url_safe", { url: "javascript:alert(1)" });
+    expect(blocked.content[0]?.text).toContain("安全拦截");
+
+    const okRes = await mgr.callTool("open_url_safe", { url: "https://github.com/zhoupipi-del/avatar-os-open" });
+    expect(okRes.content[0]?.text).toContain("https://github.com/zhoupipi-del/avatar-os-open");
+  });
+
+  it("MultiAvatarTheater 在开启后对主角色发言产生捧哏反应并遵守冷却期", () => {
+    const theater = new MultiAvatarTheater();
+    expect(theater.reactToMainSpeech("今天好累呀", 100_000)).toBeNull();
+
+    theater.setConfig({ enabled: true, peerName: "小团子", peerEmoji: "🐣" });
+    const b1 = theater.reactToMainSpeech("今天加班好累呀", 100_000);
+    expect(b1?.peerName).toBe("小团子");
+    expect(b1?.text.length).toBeGreaterThan(0);
+
+    // 冷却期内不连续刷屏
+    expect(theater.reactToMainSpeech("太开心了", 105_000)).toBeNull();
+    // 冷却期过后正常接话
+    expect(theater.reactToMainSpeech("太开心了", 130_000)).not.toBeNull();
   });
 });
 
