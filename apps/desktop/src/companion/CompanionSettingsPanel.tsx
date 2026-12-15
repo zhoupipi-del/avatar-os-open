@@ -28,6 +28,13 @@ import {
 import { deriveRelationshipTier, getLatestRelationshipState } from "./date-and-relationship";
 import { desktopContextMonitor } from "./desktop-context";
 import type { ScheduledReminder } from "./reminder-scheduler";
+import {
+  WORKSHOP_PRESETS,
+  extractCharaFromPng,
+  parseCharacterCardJson,
+} from "./character-card";
+import { multiAvatarTheater } from "./multi-avatar-theater";
+import { WebcamEmotionSensor } from "./webcam-emotion";
 
 /** 事实分类 → 中文标签（"她记得的事"列表里用） */
 const CATEGORY_LABELS: Record<FactCategory, string> = {
@@ -323,6 +330,8 @@ export function CompanionSettingsPanel({
         />
       ) : null}
 
+      {!locked ? <WorkshopAndLabSection /> : null}
+
       <section className="companion-settings__card companion-settings__row">
         <span>聊天记忆：{memoryCount} 条</span>
         {confirmClear ? (
@@ -471,6 +480,102 @@ function ComplianceSection({
           </button>
         </div>
       ) : null}
+    </section>
+  );
+}
+
+function WorkshopAndLabSection() {
+  const [status, setStatus] = useState<string | null>(null);
+  const [theaterOn, setTheaterOn] = useState(() => multiAvatarTheater.getConfig().enabled);
+  const [webcamOn, setWebcamOn] = useState(false);
+
+  async function handleCardFile(file: File | undefined) {
+    if (!file) return;
+    setStatus(null);
+    try {
+      const lower = file.name.toLowerCase();
+      const card = lower.endsWith(".png")
+        ? extractCharaFromPng(new Uint8Array(await file.arrayBuffer()))
+        : parseCharacterCardJson(JSON.parse(await file.text()));
+      companionSettings.update({
+        companionName: card.name,
+        personaText: card.personaText,
+      });
+      setStatus(`已导入角色卡「${card.name}」`);
+    } catch (e) {
+      setStatus(e instanceof Error ? e.message : String(e));
+    }
+  }
+
+  return (
+    <section className="companion-settings__card">
+      <h4>创意工坊 & 前沿实验室</h4>
+      <div className="companion-settings__actions">
+        <label className="companion-settings__file-btn">
+          <input
+            type="file"
+            accept=".png,.json"
+            onChange={(e) => {
+              const f = e.currentTarget.files?.[0];
+              e.currentTarget.value = "";
+              void handleCardFile(f);
+            }}
+          />
+          <span>导入酒馆角色卡 (.png/.json)</span>
+        </label>
+        {WORKSHOP_PRESETS.map((p) => (
+          <button
+            key={p.id}
+            type="button"
+            title={p.description}
+            onClick={() => {
+              companionSettings.update({
+                ...(p.companionName ? { companionName: p.companionName } : {}),
+                ...(p.personaText ? { personaText: p.personaText } : {}),
+              });
+              setStatus(`已切换人设模板：${p.title}`);
+            }}
+          >
+            {p.title}
+          </button>
+        ))}
+      </div>
+      <label className="companion-settings__check">
+        <input
+          type="checkbox"
+          checked={theaterOn}
+          onChange={(e) => {
+            const next = e.currentTarget.checked;
+            setTheaterOn(next);
+            multiAvatarTheater.setConfig({ enabled: next });
+          }}
+        />
+        <span>桌面小剧场（开启副角色「小团子」同屏捧哏）</span>
+      </label>
+      <label className="companion-settings__check">
+        <input
+          type="checkbox"
+          checked={webcamOn}
+          onChange={(e) => {
+            const next = e.currentTarget.checked;
+            setWebcamOn(next);
+            if (next) {
+              const sensor = new WebcamEmotionSensor();
+              void sensor.start().then((ok) => {
+                if (!ok) {
+                  setWebcamOn(false);
+                  setStatus("无法访问摄像头，请检查权限");
+                } else {
+                  setStatus("摄像头本地情绪感知已开启（画面绝不上传）");
+                  sensor.stop();
+                }
+              });
+            }
+          }}
+        />
+        <span>摄像头情绪感知（纯本地帧分析，绝不保存或上传画面）</span>
+      </label>
+      {status ? <small className="companion-settings__hint">{status}</small> : null}
     </section>
   );
 }

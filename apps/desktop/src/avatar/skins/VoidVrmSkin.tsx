@@ -83,6 +83,7 @@ import { useVoidCompanionExtras } from "./useVoidCompanionExtras";
 import { AmbientRhythmDriver, ambientRhythmBus } from "../../companion/desktop-context";
 import { reminderScheduler } from "../../companion/reminder-scheduler";
 import { RemoteDropInClient } from "../../companion/remote-dropin";
+import { multiAvatarTheater, type TheaterBanter } from "../../companion/multi-avatar-theater";
 import {
   deriveRelationshipTier,
   findTodaySpecialDates,
@@ -1361,9 +1362,21 @@ export function VoidVrmSkin({ mood }: SkinProps) {
     applyModel(null);
   }, [applyModel]);
 
-  // 回话气泡：按文本长度自动淡出（此前会永久停留在角色身上）
+  // 回话气泡：按文本长度自动淡出（此前会永久停留在角色身上），并同步通知桌面小剧场副角色
+  const [theaterBanter, setTheaterBanter] = useState<TheaterBanter | null>(null);
+  useEffect(() => {
+    const unsub = multiAvatarTheater.subscribe((b) => {
+      setTheaterBanter(b);
+      window.setTimeout(() => {
+        setTheaterBanter((cur) => (cur?.at === b.at ? null : cur));
+      }, 4500);
+    });
+    return unsub;
+  }, []);
+
   useEffect(() => {
     if (!agentSpeech) return;
+    multiAvatarTheater.reactToMainSpeech(agentSpeech);
     const hideAfter = Date.now() + estimateSpeechHoldMs(agentSpeech);
     const handle = window.setInterval(() => {
       if (Date.now() >= hideAfter && !engineRef.current?.performance?.isActive()) {
@@ -1526,6 +1539,14 @@ export function VoidVrmSkin({ mood }: SkinProps) {
           ) : (
             <span className="avatar-agent-speech__text">{agentSpeech}</span>
           )}
+        </div>
+      ) : null}
+      {theaterBanter ? (
+        <div className="avatar-agent-speech" style={{ bottom: "118px", opacity: 0.92 }}>
+          <span className="avatar-agent-speech__from">
+            {theaterBanter.peerEmoji} {theaterBanter.peerName}
+          </span>
+          <span className="avatar-agent-speech__text">{theaterBanter.text}</span>
         </div>
       ) : null}
 
