@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  test-and-build:
+    name: Test, Typecheck & Build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 9
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run workspace tests
+        run: pnpm vitest run
+
+      - name: Run desktop tests
+        run: pnpm --filter desktop exec vitest run
+
+      - name: Typecheck desktop
+        run: pnpm --filter desktop exec tsc --noEmit
+
+      - name: Build desktop frontend
+        run: pnpm --filter desktop exec vite build

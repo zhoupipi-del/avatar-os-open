@@ -129,11 +129,13 @@ ReminderScheduler(1s) / SpecialDateGuard ─▶ 纪念日首启祝福 & 到点�
 
 ---
 
-## 🧪 测试与校验
+## 🧪 测试与 CI 校验
+
+本项目已配置 GitHub Actions CI（`.github/workflows/ci.yml`），每次 Push / PR 自动执行以下全量校验：
 
 ```bash
-pnpm vitest run                              # 运行 packages 核心库全量单测 (244 tests)
-pnpm --filter desktop exec vitest run        # 运行 desktop 客户端全量单测 (344 tests)
+pnpm vitest run                              # 运行 packages 核心库全量单测
+pnpm --filter desktop exec vitest run        # 运行 desktop 客户端全量单测 (270 tests)
 pnpm --filter desktop exec tsc --noEmit      # TypeScript 类型检查
 pnpm --filter desktop exec vite build        # 生产环境分包构建
 node scripts/avatar/check-tauri-versions.mjs # 校验 Tauri npm 与 Rust crate 版本对齐
