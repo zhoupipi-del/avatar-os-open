@@ -28,6 +28,7 @@ import {
 } from "@avatar-os/runtime";
 import { NEUTRAL_EMOTIONAL_STATE, Mood } from "@avatar-os/primitives";
 import { gazeBus } from "./gazeBus";
+import { getCircadianLighting } from "../vrm/ambientLighting";
 import { loadVrm, disposeVrm } from "../vrm/load-vrm";
 import { loadSplatAsVrm } from "../vrm/load-splat";
 import { synthesizeMissingExpressions } from "../vrm/expression-synth";
@@ -1504,8 +1505,26 @@ export function VoidVrmSkin({ mood }: SkinProps) {
         style={{ width: "100%", height: "100%", background: "transparent" }}
       >
         <ambientLight intensity={0.8} />
-        <directionalLight position={[3, 5, 4]} intensity={1.3} />
-        <directionalLight position={[-3, 2, -2]} intensity={0.45} />
+        {(() => {
+          const prefersDark =
+            typeof window !== "undefined" &&
+            window.matchMedia?.("(prefers-color-scheme: dark)")?.matches;
+          const circadian = getCircadianLighting(new Date().getHours(), Boolean(prefersDark));
+          return (
+            <>
+              <directionalLight
+                position={[3, 5, 4]}
+                color={circadian.keyLightColor}
+                intensity={circadian.keyLightIntensity}
+              />
+              <directionalLight
+                position={[-3, 2, -2]}
+                color={circadian.fillLightColor}
+                intensity={circadian.fillLightIntensity}
+              />
+            </>
+          );
+        })()}
         <Suspense fallback={null}>
           {modelSrc ? <VoidModel
             key={modelSrc.key}

@@ -28,6 +28,8 @@ import {
 import { deriveRelationshipTier, getLatestRelationshipState } from "./date-and-relationship";
 import { desktopContextMonitor } from "./desktop-context";
 import type { ScheduledReminder } from "./reminder-scheduler";
+import { CompanionDashboard } from "./CompanionDashboard";
+import { t, getSupportedLocales, type Locale } from "../i18n";
 import {
   WORKSHOP_PRESETS,
   extractCharaFromPng,
@@ -955,6 +957,27 @@ function ModelSection({ meta, health, notice, onImport, onReset }: ModelSectionP
       <small className="companion-settings__hint">
         没有模型？写实风格：用一张正脸自拍在 vtubeme.com 生成 VRM；卡通风格：用免费的 VRoid Studio 捏一个导出 VRM。
       </small>
+      <div style={{ marginTop: 12 }}>
+        <small className="companion-settings__hint">
+          {t("settings.language", "zh-CN")}: {getSupportedLocales().join(" / ")}
+        </small>
+      </div>
+      <div style={{ marginTop: 8 }}>
+        {(() => {
+          const rel = getLatestRelationshipState();
+          const tier = deriveRelationshipTier(rel);
+          return (
+            <CompanionDashboard
+              stageName={tier.label}
+              companionDays={1}
+              familiarity={rel?.familiarity ?? 0.1}
+              trust={rel?.familiarity ?? 0.1}
+              attachment={rel?.attachment ?? 0.05}
+              memoryCategories={{}}
+            />
+          );
+        })()}
+      </div>
     </section>
   );
 }
