@@ -81,6 +81,7 @@ import { SpeechPerformance } from "../../companion/speech-performance";
 import { useVoidCompanionExtras } from "./useVoidCompanionExtras";
 import { AmbientRhythmDriver, ambientRhythmBus } from "../../companion/desktop-context";
 import { reminderScheduler } from "../../companion/reminder-scheduler";
+import { RemoteDropInClient } from "../../companion/remote-dropin";
 import {
   deriveRelationshipTier,
   findTodaySpecialDates,
@@ -157,6 +158,7 @@ interface VrmEngine {
   unbindSettings?: () => void;
   /** 长期记忆提取器释放（清空闲定时器） */
   disposeMemoryExtractor?: () => void;
+  disposeRemoteDropIn?: () => void;
   /** 朗读门面：克隆声音（云端）/ 系统语音，负责在出声时启动嘴型 */
   voice?: CompanionVoice;
   /** 五元音频谱口型；无频谱时回落文本节奏。 */
@@ -948,6 +950,32 @@ function VoidModel({
       });
       reminderScheduler.start();
 
+      // 9c. 远程「上线」接收客户端（Relay 模式下，手机/网页端推送的消息实时让桌面小人说出来）
+      const remoteDropIn = new RemoteDropInClient({
+        getConfig: () => {
+          const s = companionSettings.get();
+          return {
+            enabled: s.brainMode === "cloud" && Boolean(s.cloudBaseUrl.trim()) && Boolean(s.cloudApiKey.trim()),
+            baseUrl: s.cloudBaseUrl,
+            token: s.cloudApiKey,
+            companionId: s.companionName.trim() || "default",
+          };
+        },
+        fetchImpl: localFetch,
+        onMessage: (msg) => {
+          if (cancelled) return;
+          engine.walker?.interrupt();
+          const spoken = msg.text.trim();
+          if (!spoken) return;
+          agentBody.setEmotion({ type: msg.emotion ?? "happy", intensity: 0.85 });
+          agentBody.playIntent({ type: "GREET", intensity: 0.85 });
+          agentBody.speakText(spoken);
+          memory.append("assistant", spoken);
+        },
+      });
+      remoteDropIn.start();
+      engine.disposeRemoteDropIn = () => remoteDropIn.stop();
+
       // 10. 重要纪念日每日首启主动守护（方向 3）：今天若匹配记忆里的生日/纪念日，主动开心庆祝并提醒
       void memoryStore.listActiveFacts().then((facts) => {
         if (cancelled) return;
@@ -1004,6 +1032,7 @@ function VoidModel({
         eng.unbindProactive?.();
         eng.stopIdleActivity?.();
         eng.disposeMemoryExtractor?.();
+        eng.disposeRemoteDropIn?.();
         restoreGait(eng.gaitSaved);
         eng.unbindSettings?.();
         eng.voice?.dispose();

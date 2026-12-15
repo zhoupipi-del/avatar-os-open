@@ -18,6 +18,8 @@ export default defineConfig({
       "@avatar-os/presence": path.resolve(process.cwd(), "packages/presence/src"),
       "@avatar-os/sensor": path.resolve(process.cwd(), "packages/sensor/src"),
       "@avatar-os/morphology": path.resolve(process.cwd(), "packages/morphology/src"),
+      "@avatar-os/mcp-client": path.resolve(process.cwd(), "packages/mcp-client/src"),
+      "@avatar-os/relay-server": path.resolve(process.cwd(), "packages/relay-server/src"),
     },
   },
 });

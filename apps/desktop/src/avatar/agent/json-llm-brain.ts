@@ -7,6 +7,7 @@ import { parseBrainJsonOutput, extractFirstJsonObject } from "./brain-json-parse
 import type { LlmMessage, LlmProvider } from "./llm-provider";
 import type { ConversationMemory } from "./conversation-memory";
 import { RuleBasedBrain } from "./rule-based-brain";
+import { formatMcpResultText, type McpToolManager } from "@avatar-os/mcp-client";
 
 /** 系统提示词：强制只输出 JSON，字段与 AgentBrainOutput 对齐 */
 export const JSON_LLM_SYSTEM_PROMPT = `你是一个桌面 AI 伙伴 VOID。请只用严格的 JSON 对象回复，不要输出任何 JSON 以外的文字或代码围栏。
@@ -29,6 +30,8 @@ export interface JsonLlmBrainOptions {
   readonly fallback?: AgentBrain;
   /** 多轮对话记忆（可选；提供时把最近对话作为上下文发给 LLM，并记录本轮） */
   readonly memory?: ConversationMemory;
+  /** 可选：MCP 工具管理器，支持模型在回复前先调用工具获取实时信息 */
+  readonly toolManager?: McpToolManager;
 }
 
 /**
@@ -65,6 +68,7 @@ export class JsonLlmBrain implements StatusReportingBrain {
   private readonly systemPrompt: string | (() => string | Promise<string>);
   private readonly maxSpeechLength: number;
   private readonly memory: ConversationMemory | null;
+  private readonly toolManager: McpToolManager | null;
   private status: BrainStatus;
 
   constructor(provider: LlmProvider, options: JsonLlmBrainOptions = {}) {
@@ -73,6 +77,7 @@ export class JsonLlmBrain implements StatusReportingBrain {
     this.systemPrompt = options.systemPrompt ?? JSON_LLM_SYSTEM_PROMPT;
     this.maxSpeechLength = options.maxSpeechLength ?? MAX_SPEECH_LENGTH;
     this.memory = options.memory ?? null;
+    this.toolManager = options.toolManager ?? null;
     this.status = { source: "unknown", provider: provider.name, lastError: null, updatedAt: null };
   }
 
@@ -111,24 +116,57 @@ export class JsonLlmBrain implements StatusReportingBrain {
       const systemPrompt =
         typeof this.systemPrompt === "function" ? await this.systemPrompt() : this.systemPrompt;
       const hasExtraOptions = Boolean(input.imageDataUrl || input.onSpeechDelta);
-      const raw = hasExtraOptions
-        ? await this.provider.complete(
-            systemPrompt,
-            input.text,
-            this.buildHistory(),
-            input.signal,
-            {
-              ...(input.imageDataUrl ? { imageDataUrl: input.imageDataUrl } : {}),
-              ...(input.onSpeechDelta ? { onSpeechDelta: input.onSpeechDelta } : {}),
-            },
-          )
-        : await this.provider.complete(
-            systemPrompt,
-            input.text,
-            this.buildHistory(),
-            input.signal,
-          );
-      input.signal?.throwIfAborted();
+      const history = this.buildHistory();
+      const extraMsgs: LlmMessage[] = [];
+      let currentUserText = input.text;
+      let raw = "";
+
+      for (let round = 0; round < 3; round += 1) {
+        const turnHistory = [...history, ...extraMsgs];
+        raw = hasExtraOptions && round === 0
+          ? await this.provider.complete(
+              systemPrompt,
+              currentUserText,
+              turnHistory,
+              input.signal,
+              {
+                ...(input.imageDataUrl ? { imageDataUrl: input.imageDataUrl } : {}),
+                ...(input.onSpeechDelta ? { onSpeechDelta: input.onSpeechDelta } : {}),
+              },
+            )
+          : await this.provider.complete(
+              systemPrompt,
+              currentUserText,
+              turnHistory,
+              input.signal,
+            );
+        input.signal?.throwIfAborted();
+
+        if (!this.toolManager) break;
+        const jsonCandidate = extractFirstJsonObject(raw);
+        if (!jsonCandidate) break;
+        let toolCall: { name?: unknown; arguments?: unknown } | undefined;
+        try {
+          const obj = JSON.parse(jsonCandidate) as { tool_call?: { name?: unknown; arguments?: unknown } };
+          toolCall = obj.tool_call;
+        } catch {
+          break;
+        }
+        if (!toolCall || typeof toolCall.name !== "string" || !toolCall.name.trim()) {
+          break;
+        }
+        const args =
+          toolCall.arguments && typeof toolCall.arguments === "object"
+            ? (toolCall.arguments as Record<string, unknown>)
+            : {};
+        const toolResult = await this.toolManager.callTool(toolCall.name.trim(), args, input.signal);
+        input.signal?.throwIfAborted();
+        extraMsgs.push(
+          { role: "user", content: currentUserText },
+          { role: "assistant", content: jsonCandidate },
+        );
+        currentUserText = `[工具 ${toolCall.name.trim()} 返回结果]\n${formatMcpResultText(toolResult)}\n请根据以上结果，输出正常的 {"speech":...} 回复。`;
+      }
 
       // JSON 解析失败（无对象 / 语法损坏）→ 回退规则脑
       const json = extractFirstJsonObject(raw);

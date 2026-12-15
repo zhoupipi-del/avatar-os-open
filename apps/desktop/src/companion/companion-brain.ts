@@ -18,6 +18,7 @@ import {
   type CompanionSettingsStore,
 } from "./companion-settings";
 import { buildChatSystemPrompt, resolvePersonaText } from "./persona";
+import { desktopMcpManager } from "./mcp-bridge";
 import { memoryStore } from "@avatar-os/memory";
 
 export interface CompanionBrainOptions {
@@ -128,6 +129,7 @@ export class CompanionBrain implements StatusReportingBrain {
       ? new JsonLlmBrain(provider, {
           fallback: this.rule as AgentBrain,
           memory: this.options.memory,
+          toolManager: desktopMcpManager,
           systemPrompt: () => build(this.options.store.get()),
           maxSpeechLength: 120,
         })

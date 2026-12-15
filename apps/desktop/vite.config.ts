@@ -1,9 +1,15 @@
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
+import path from "node:path";
 
 // Tauri 需要一个固定端口的 dev server（见 src-tauri/tauri.conf.json -> devUrl）
 export default defineConfig({
   plugins: [react()],
+  resolve: {
+    alias: {
+      "@avatar-os/mcp-client": path.resolve(__dirname, "../../packages/mcp-client/src/index.ts"),
+    },
+  },
   clearScreen: false,
   server: {
     port: 1420,

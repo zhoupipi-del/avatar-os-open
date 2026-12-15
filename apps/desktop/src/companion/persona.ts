@@ -13,6 +13,7 @@ import {
   formatTodaySpecialDatesForPrompt,
   getLatestRelationshipState,
 } from "./date-and-relationship";
+import { desktopMcpManager } from "./mcp-bridge";
 
 // Vite eager glob：文件不存在时得到空对象（persona.local.md 是可选的私人文件）
 const localFiles = import.meta.glob("./persona.local.md", { query: "?raw", import: "default", eager: true }) as Record<string, string>;
@@ -109,6 +110,9 @@ export function buildChatSystemPrompt(
 
   const ctxSection = formatDesktopContextForPrompt(desktopContextMonitor.getSnapshot());
   if (ctxSection) sections.push(ctxSection);
+
+  const toolsSection = desktopMcpManager.formatToolsForPrompt();
+  if (toolsSection) sections.push(toolsSection);
 
   sections.push(COMPANION_GROUND_RULES, CHAT_FORMAT, describeCustomMotionsForPrompt());
   return sections.filter(Boolean).join("\n\n");

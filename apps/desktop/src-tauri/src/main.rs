@@ -18,11 +18,85 @@ fn get_desktop_context() -> serde_json::Value {
     {
         desktop_context::sample()
     }
-    #[cfg(not(windows))]
+    #[cfg(target_os = "macos")]
+    {
+        macos_context::sample()
+    }
+    #[cfg(target_os = "linux")]
+    {
+        linux_context::sample()
+    }
+    #[cfg(not(any(windows, target_os = "macos", target_os = "linux")))]
     {
         serde_json::json!({
             "foregroundTitle": "",
             "musicTitle": serde_json::Value::Null,
+        })
+    }
+}
+
+#[cfg(target_os = "macos")]
+mod macos_context {
+    use std::process::Command;
+
+    fn run_osascript(script: &str) -> String {
+        Command::new("osascript")
+            .args(["-e", script])
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    }
+
+    pub fn sample() -> serde_json::Value {
+        let fg = run_osascript(
+            r#"tell application "System Events" to get name of first application process whose frontmost is true"#,
+        );
+        let spotify = run_osascript(
+            r#"if application "Spotify" is running then tell application "Spotify" to if player state is playing then return (name of current track & " - " & artist of current track & " - Spotify")"#,
+        );
+        let music = if !spotify.is_empty() {
+            Some(spotify)
+        } else {
+            let apple_music = run_osascript(
+                r#"if application "Music" is running then tell application "Music" to if player state is playing then return (name of current track & " - " & artist of current track & " - Apple Music")"#,
+            );
+            if apple_music.is_empty() { None } else { Some(apple_music) }
+        };
+        serde_json::json!({
+            "foregroundTitle": fg,
+            "musicTitle": music,
+        })
+    }
+}
+
+#[cfg(target_os = "linux")]
+mod linux_context {
+    use std::process::Command;
+
+    fn run_cmd(bin: &str, args: &[&str]) -> String {
+        Command::new(bin)
+            .args(args)
+            .output()
+            .ok()
+            .filter(|o| o.status.success())
+            .map(|o| String::from_utf8_lossy(&o.stdout).trim().to_string())
+            .unwrap_or_default()
+    }
+
+    pub fn sample() -> serde_json::Value {
+        let fg = run_cmd("xdotool", &["getactivewindow", "getwindowname"]);
+        let status = run_cmd("playerctl", &["status"]);
+        let music = if status.eq_ignore_ascii_case("Playing") {
+            let meta = run_cmd("playerctl", &["metadata", "--format", "{{title}} - {{artist}} - Spotify"]);
+            if meta.is_empty() { None } else { Some(meta) }
+        } else {
+            None
+        };
+        serde_json::json!({
+            "foregroundTitle": fg,
+            "musicTitle": music,
         })
     }
 }
