@@ -27,6 +27,8 @@ jobs:
 
   tauri-build:
     needs: test-and-typecheck
+    permissions:
+      contents: write
     strategy:
       fail-fast: false
       matrix:
