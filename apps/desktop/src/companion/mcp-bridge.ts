@@ -182,3 +182,23 @@ export async function connectExternalMcpServer(endpoint: string): Promise<string
   const tools = await desktopMcpManager.connectServer(transport);
   return tools.map((t) => t.name);
 }
+
+/**
+ * 轻量自然语言快捷工具路由：无需等待大模型多轮 Tool Calling，
+ * 直接把高频桌面指令（查时间、看提醒）路由到本地 MCP 工具执行。
+ */
+export async function tryExecuteQuickDesktopCommand(
+  text: string,
+  manager: McpToolManager,
+): Promise<string | null> {
+  const trimmed = text.trim();
+  if (/^(现在几点|几点了|当前时间|今天几号)/.test(trimmed)) {
+    const res = await manager.callTool("get_current_time", {});
+    return typeof res === "string" ? res : JSON.stringify(res);
+  }
+  if (/^(查看提醒|有哪些提醒|我的闹钟)/.test(trimmed)) {
+    const res = await manager.callTool("list_reminders", {});
+    return typeof res === "string" ? res : JSON.stringify(res);
+  }
+  return null;
+}
