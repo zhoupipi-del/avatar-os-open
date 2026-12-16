@@ -952,6 +952,11 @@ function ModelSection({ meta, health, notice, onImport, onReset }: ModelSectionP
           </button>
         ) : null}
       </div>
+      {meta ? (
+        <small className="companion-settings__hint">
+          💡 已切换自定义形象，若声音与形象性别不符，可在上方「声音」设置中切换女声/男声或使用 8 秒声音克隆。
+        </small>
+      ) : null}
       {notice ? <small className="companion-settings__hint">⚠️ {notice}</small> : null}
       {msg ? <small className="companion-settings__hint">{msg}</small> : null}
       <small className="companion-settings__hint">

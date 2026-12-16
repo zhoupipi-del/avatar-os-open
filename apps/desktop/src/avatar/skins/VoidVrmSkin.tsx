@@ -29,6 +29,7 @@ import {
 import { NEUTRAL_EMOTIONAL_STATE, Mood } from "@avatar-os/primitives";
 import { gazeBus } from "./gazeBus";
 import { getCircadianLighting } from "../vrm/ambientLighting";
+import { pickTapReaction } from "../vrm/livelyReaction";
 import { loadVrm, disposeVrm } from "../vrm/load-vrm";
 import { loadSplatAsVrm } from "../vrm/load-splat";
 import { synthesizeMissingExpressions } from "../vrm/expression-synth";
@@ -1498,6 +1499,11 @@ export function VoidVrmSkin({ mood }: SkinProps) {
         />
       ) : null}
       <Canvas
+        onClick={() => {
+          const reaction = pickTapReaction(Math.floor(Date.now() / 500));
+          window.__avatarOSAgent?.tryLook?.();
+          setExtraNotice(reaction.bubbleText);
+        }}
         frameloop={docHidden ? "never" : "always"}
         dpr={[1, 1.5]}
         camera={{ position: [0, VOID_AVATAR_PROFILE.fitHeight * 0.3, 5], fov: 35 }}
