@@ -1522,6 +1522,11 @@ export function VoidVrmSkin({ mood }: SkinProps) {
                 color={circadian.fillLightColor}
                 intensity={circadian.fillLightIntensity}
               />
+              <directionalLight
+                position={[0, 3.2, -3.5]}
+                color="#c7d2fe"
+                intensity={0.95}
+              />
             </>
           );
         })()}
