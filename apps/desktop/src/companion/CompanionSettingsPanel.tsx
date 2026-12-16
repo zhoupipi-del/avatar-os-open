@@ -927,7 +927,7 @@ function ModelSection({ meta, health, notice, onImport, onReset }: ModelSectionP
           {busy ? "检查中…" : "更换形象（选择 .vrm）"}
           <input
             type="file"
-            accept=".vrm"
+            accept=".vrm,.glb"
             disabled={busy}
             onChange={(e) => {
               const f = e.currentTarget.files?.[0];
