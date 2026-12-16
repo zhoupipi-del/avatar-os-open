@@ -72,7 +72,5 @@ jobs:
         with:
           name: AvatarOS-Windows-Installer
           path: |
-            apps/desktop/src-tauri/target/release/bundle/msi/*.msi
-            apps/desktop/src-tauri/target/release/bundle/nsis/*.exe
             D:/cargo-target/release/bundle/msi/*.msi
             D:/cargo-target/release/bundle/nsis/*.exe
